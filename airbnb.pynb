@@ -1,0 +1,824 @@
+#!/usr/bin/env python
+# coding: utf-8
+
+#                                                  AIRBNB CASE STUDY
+
+# 1. Intoduction:-
+# 
+# Airbnb is an online marketplace for arranging or offering lodging, primarily homestays, or tourism experiences. The company does not own any of the real estate listings, nor does it host events; it acts as a broker, receiving commissions from each booking.The company is based in San Francisco, California, United States.
+# 
+# The platform is accessible via the website and mobile app. Being an online marketplace for hosting personal homestays and private apartments in the majority, the company had two types of customers. One who hosts their place and the another who books the place for a particular time is the end consumer utilizing the hosted place. Airbnb earns commission from both ends and hence must make sure both of its customers are able to generate value from their business. They also must make the hosted place offered on their platform provide the best services at reasonable prices and lookout for the best technology to ease out the booking process for the end consumer without hassle.
+# 
+# 2. Business problem:-
+# 
+# For the past few months, Airbnb has seen a major decline in revenue. Now that the restrictions have started lifting and people have started to travel more, Airbnb wants to make sure that it is fully prepared for this change.
+# 
+# The different leaders at Airbnb want to understand some important insights based on various attributes in the dataset so as to increase the revenue such as -
+# 
+# 1. Which type of hosts to acquire more and where?
+# 2. The categorisation of customers based on their preferences.
+# 3. What are the neighbourhoods they need to target?
+#    What is the pricing ranges preferred by customers?
+#    The various kinds of properties that exist w.r.t. customer preferences.
+#    Adjustments in the existing properties to make it more customer-oriented.
+#    What are the most popular localities and properties in New York currently?
+# 4. How to get unpopular properties more traction? and so on...
+# 
+# 3. Type of Data required to Analyze
+# 
+# A decline in the revenue could be for two major reasons, either the sites hosted on the platform are not able to provide a better user experience or there could be a competitor in the market capturing the market share. Keeping the above in mind, we first try to work on the first reason as that is something internal to the company and can have the data in hand to identify the reasons behind the plummeting of the revenue.
+# 
+# Hence, we use the information of the hosted places on the platform to see where and what can be done to improve the end-consumer experience. The data would majorly include the location and region of the hosted places, in our case we are targeting Borough (New York City) — the Bronx, Brooklyn, Manhattan, Queens, and Staten Island, followed by their host's details, prices of the hosted sites and reviews received by the end consumer.
+# 
+# 4. Whom are we presenting?
+# 
+# ● Data Analysis Managers: These people manage the data analysts directly for processes and their technical expertise is basic.
+# 
+# ● Lead Data Analyst: The lead data analyst looks after the entire team of data and business analysts and is technically sound.
+# 
+# ● Head of Acquisitions and Operations, NYC: This head looks after all the property and hosts acquisitions and operations. Acquisition of the best properties, price negotiation, and negotiating the services the properties offer falls under the purview of this role.
+# 
+# ● Head of User Experience, NYC: The head of the user experience looks after the customer preferences and handles the properties listed on the website and the Airbnb app. Basically, the head of the user experience tries to optimize the order of property listing in certain neighborhoods and cities in order to get every property the optimal amount of traction.
+# 
+# 5. Method of Analysis along with code:-
+# 
+
+#                                                  Data Understanding 
+
+# In[1]:
+
+
+# Importing Necessary Libraries.
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+get_ipython().run_line_magic('matplotlib', 'inline')
+
+# Model Building
+import statsmodels.api as sm
+from sklearn.linear_model import LogisticRegression
+from sklearn.feature_selection import RFE
+from sklearn.model_selection import GridSearchCV
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+from imblearn.over_sampling import SMOTE
+
+# Model Evaluation
+from sklearn import metrics
+from sklearn.metrics import confusion_matrix, classification_report
+from sklearn.metrics import RocCurveDisplay
+
+import warnings 
+warnings.filterwarnings('ignore')
+
+
+# In[2]:
+
+
+# Reading Dataset into a DataFrame.
+airbnb = pd.read_csv("C:\\Users\\Amit Nidhi\\Downloads\\AB_NYC_2019.csv")
+airbnb.head()
+
+
+# In[3]:
+
+
+# Information about number of columns and Rows
+airbnb.shape
+
+
+# In[4]:
+
+
+# check size of the data
+airbnb.size 
+
+
+# In[5]:
+
+
+airbnb.info()
+
+
+# In[6]:
+
+
+#checking what are the variables here:
+airbnb.columns
+
+
+# In[7]:
+
+
+#just a sanity check:
+#looks all the property ids are different and each listings are different here!
+
+airbnb['id'].nunique()
+
+
+# In[8]:
+
+
+# Numerical and chategorical analysis:-
+
+airbnb.describe()
+
+
+# By basic inspection I figured out that a particular property name will have one particular host_name hosted by that same individual but a particular host_name can have multiple properties in a area.
+# So, host_name is a categorical variable here. Also neighbourhood_group,neighbourhood and room_type fall into this category.
+# while id, latitude, longitude,price,minimum_nights,number_of_reviews,last_review, reviews_per_month calculated_host_listings_count, availability_365 are numerical variables.
+
+# In[9]:
+
+
+airbnb['name'].value_counts()
+
+
+# In[10]:
+
+
+#unique listings
+airbnb['name'].nunique()
+
+
+# In[11]:
+
+
+airbnb['host_name'].nunique()
+
+
+# an interesting observation, looks like few listings have no particular host name as below observation! also few listings/property with same names has different hosts in different areas/neighbourhoods of a neighbourhood_group
+# looks there are few listings where the property name and the host have same names! we can remove duplicates later in our analysis.
+
+# In[12]:
+
+
+airbnb[airbnb['name']==airbnb['host_name']]
+
+
+# In[13]:
+
+
+#host ids with most listings counts
+airbnb['host_id'].value_counts()[:5]   
+
+
+# A host can have multiple properties in a neighbourhood group with different host-ids but a host with a particular property/listing in a particular neighbourhood of a neighbourhood group have a same host-id(not mandatory as there are exceptions where few hosts have diferrent id's for each listing/property in a neighbourhood)
+# 
+# Also the data so far tells, there might be cases where a particular host has co-hosted someone else's property/listing in a neighbourhood on Airbnb.
+# 
+# We'll not bother much as these are not that important in our analysis and proceed further.
+
+# In[14]:
+
+
+#getting the overall summary statistics for all numerical columns
+airbnb.describe()
+
+
+# if a person trying to book a listing for stay/rent he/she will look into these following factors while booking:
+# name,host_name,neighbourhood_group,neighbourhood,room_type,price,minimum_nights,number_of_reviews
+# these are the important ones in our analysis. Looks there are some property listed with 0 listed price.
+
+# In[15]:
+
+
+#property/listings have 0 price listed.
+len(airbnb[airbnb['price']==0])
+
+
+# In[16]:
+
+
+#distplot
+# f,ax=plt.subplots(figsize=(10,8))
+sns.set(rc={"figure.figsize": (22, 8)})
+sns.distplot(airbnb['price'],hist=True)
+
+
+# The distribution tells it has positive skew. Also the distribution doesn't deviate much from normal distribution.
+
+# In[17]:
+
+
+#skewness and kurtosis
+print("Skewness: %f" % airbnb['price'].skew())
+print("Kurtosis: %f" % airbnb['price'].kurt())
+
+
+# looks the skew and kurtosis came out very large. Since the skewness has value>1 it is highly skewed.
+
+# In[18]:
+
+
+#checking the relationship between numerical variables
+# price vs minimum_nights
+
+var='minimum_nights'
+
+data=pd.concat([airbnb['price'],airbnb[var]],axis=1)
+data.plot.scatter(x=var,y='price',ylim=(0,12000))
+
+
+# Many data points are clustured on 0 price range, few have min nights for stay but price is 0. looks like anomaly in price.
+# There are many outliers as well.
+
+# In[19]:
+
+
+#outliers in price
+airbnb.boxplot(column=['price'])
+plt.show()
+
+
+# In[20]:
+
+
+airbnb.info()
+
+
+# In[21]:
+
+
+#Let's check the correlation matrix to understand how are the features interrelated with each other.
+#correlation matrix
+corrmat = airbnb.select_dtypes(include=['number']).corr()
+f, ax = plt.subplots(figsize=(10, 8))
+sns.heatmap(corrmat, vmax=.8, square=True);
+
+
+# Clearly from the heatmap we can see the correlation between different features that can affect a airbnb listing.
+# 
+# Guess what? There's correlation among host_id to reveiws_per_month & availability_365. Also there's noticiable correlation between min_nights to no_of_listings_count & availability_365. Price also shows some correlation with availability_365 & host_listings_count. no_of_reviews and reviews_per_month gives almost the same information. so we can carry out analysis with any of the two variable. Also, no_of_reviews is correlated to availability_365!
+# 
+# Data Pre-processing:
+
+# In[22]:
+
+
+#checking null values!
+airbnb.isnull().sum()
+
+
+# As, host_names and names are not that important in our analysis, so atleast we are good to fill those with some substitutes in both the columns.
+
+# In[23]:
+
+
+#Missing values
+airbnb['name'].fillna('unknown',inplace=True)
+airbnb['host_name'].fillna('no_name',inplace=True)
+
+
+# In[24]:
+
+
+#looks the null values are removed
+airbnb[['host_name','name']].isnull().values.any()
+
+
+# In[25]:
+
+
+no_of_hosts= airbnb['host_name'].nunique()
+print(f'The no of hosts in NYC: {no_of_hosts}')
+no_of_listings= airbnb['name'].nunique()
+print(f'The total no of listings in NYC: {no_of_listings}')
+
+
+# Also the column: 'last_review' has many null values. And since it's not much required for our analysis as compared to number_of_reviews & reviews_per_month. We're good to drop this column.
+
+# In[26]:
+
+
+airbnb= airbnb.drop(['last_review'],axis=1)
+
+
+# In[27]:
+
+
+airbnb.info()
+
+
+# In[28]:
+
+
+#Checking for duplicate data
+duplicate_data = airbnb.duplicated()
+print(duplicate_data.sum())
+airbnb[duplicate_data]
+
+
+# In[29]:
+
+
+airbnb['reviews_per_month']=airbnb['reviews_per_month'].replace(to_replace=np.nan,value=0).astype('int64')
+
+
+# In[30]:
+
+
+airbnb['reviews_per_month'].isnull().values.any()
+
+
+# In[31]:
+
+
+#Let's check the most no of listings in NYC first
+#top 10 listings on Airbnb in entire NYC:
+
+listings_count_df=airbnb['name'].value_counts()[:10].reset_index()
+listings_count_df.rename(columns={'index':'Listings on Airbnb','name':'Total_listings'},inplace=True)
+listings_count_df
+
+
+# Hillside Hotel is found to have listed more listings in entire NYC, followed by Home away from Home.
+
+# In[32]:
+
+
+top_10_hosts=airbnb['host_name'].value_counts()[:10]
+
+
+# In[33]:
+
+
+top_10_hosts
+
+
+# In[34]:
+
+
+top_10_hosts.plot(kind='bar',color='g')
+plt.xlabel('top10_hosts')
+plt.ylabel('total_NYC_listings')
+plt.title('top 10 hosts on the basis of no of listings in entire NYC!')
+
+
+# In[35]:
+
+
+#neighbourhood group 'Manhattan' has the highest no of listings in entire NYC! 
+airbnb['neighbourhood_group'].value_counts().plot(kind='bar',color='g')
+plt.xlabel('Neighbourhood_Group')
+plt.ylabel('total_NYC_listings')
+plt.title('Count of no of listings in entire NYC of each neighbourhood group!')
+
+
+# In[36]:
+
+
+#looking at the unique neighbourhoods
+airbnb['neighbourhood'].unique()
+
+
+# In[37]:
+
+
+#checking top 10 neighbourhoods on the basis of no of listings
+top_10_neigbours= airbnb['neighbourhood'].value_counts()[:10] 
+top_10_neigbours.plot(kind='bar',color='g')
+plt.xlabel('neighbourhood')
+plt.ylabel('counts in entire NYC')
+plt.title('Top neighbourhoods in entire NYC on the basis of count of listings')
+
+
+# In[38]:
+
+
+plt.rcParams['figure.figsize'] = (8, 5)
+ax= sns.countplot(y='room_type',hue='neighbourhood_group',data=airbnb,palette='bright')
+
+total = len(airbnb['room_type'])
+for p in ax.patches:
+        percentage = '{:.1f}%'.format(100 * p.get_width()/total)
+        x = p.get_x() + p.get_width() + 0.02
+        y = p.get_y() + p.get_height()/2
+        ax.annotate(percentage, (x, y))
+
+plt.title('count of each room types in entire NYC')
+plt.xlabel('Rooms')
+plt.xticks(rotation=90)
+plt.ylabel('Room Counts')
+
+plt.show()
+
+
+# Manhattan has more listed properties with Entire home/apt around 27% of total listed properties followed by Brooklyn with around 19.6%.
+# 
+# Private rooms are more in Brooklyn as in 20.7% of the total listed properties followed by Manhattan with 16.3% of them. While 6.9% of private rooms are from Queens.
+# 
+# Very few of the total listed have shared rooms listed on Airbnb where there's negligible or almost very rare shared rooms in Staten Island and Bronx.We can infer that Brooklyn,Queens,Bronx has more private room types while Manhattan which has the highest no of listings in entire NYC has more Entire home/apt room types.
+
+# In[39]:
+
+
+#distribution of listings availability
+sns.distplot(airbnb['availability_365'])
+
+
+# The distribution looks slighly skewed towards right or moderately skewed as per the skewness value ranging between: (0.5-0.1)
+# 
+# Also the distribution looks flatter as compared to a normal distribution, known to be platykurtosis with a negative kurtosis(lack of outliers) as below:
+
+# In[40]:
+
+
+#skewness and kurtosis
+#both skewness and kurtosis are much high, indicates presence of large amount of 
+print("Skewness: %f" % airbnb['reviews_per_month'].skew())
+print("Kurtosis: %f" % airbnb['reviews_per_month'].kurt())
+
+
+# In[41]:
+
+
+#Handling the outliers
+sns.boxplot(airbnb['price'])
+
+
+# In[42]:
+
+
+#using quantile approach to remove outliers.
+min_threshold,max_threshold= airbnb.price.quantile([0.01,0.999])
+min_threshold,max_threshold
+
+
+# In[43]:
+
+
+airbnb[airbnb.price < min_threshold]
+
+
+# In[44]:
+
+
+#similary for getting extreme price value above max_threshold
+airbnb[airbnb.price>max_threshold]
+
+
+# In[45]:
+
+
+airbnb_pnw= airbnb[(airbnb.price>min_threshold)&(airbnb.price<max_threshold)]
+
+
+# In[46]:
+
+
+sns.distplot(airbnb_pnw['price'])
+
+
+# In[47]:
+
+
+#looks there are still many outliers
+sns.boxplot(airbnb_pnw['price'])
+
+
+# In[48]:
+
+
+#skewness and kurtosis
+print("Skewness: %f" % airbnb_pnw['price'].skew())
+print("Kurtosis: %f" % airbnb_pnw['price'].kurt())
+
+
+# In[49]:
+
+
+#trying removing outliers using IQR
+# Select only numeric columns
+numeric_df = airbnb.select_dtypes(include=['number'])
+#Compute IQR
+Q1 = numeric_df.quantile(0.25)
+Q3 = numeric_df.quantile(0.75)
+IQR = Q3 - Q1
+
+print(IQR)
+
+
+# In[50]:
+
+
+#writing a outlier function for removing outliers!
+def outlier_treatment(datacolumn):
+ sorted(datacolumn)
+ Q1,Q3 = np.percentile(datacolumn , [25,75])
+ IQR = Q3 - Q1
+ lower_range = Q1 - (1.5 * IQR)
+ upper_range = Q3 + (1.5 * IQR)
+ return lower_range,upper_range
+
+
+# In[51]:
+
+
+lower_bound,upper_bound = outlier_treatment(airbnb['price'])
+
+
+# In[52]:
+
+
+airbnb[(airbnb.price < lower_bound) | (airbnb.price > upper_bound)]
+
+
+# In[53]:
+
+
+#subsetting only those rows having datapoints greater than lower range and lesser than upper range respectively
+airbnb_pnw1 = airbnb[(airbnb.price>lower_bound) & (airbnb.price<upper_bound)]
+
+
+# In[54]:
+
+
+airbnb_pnw1
+
+
+# In[55]:
+
+
+#boxplot for price now looks good without outliers
+airbnb_pnw1.boxplot(column='price')
+
+
+# In[56]:
+
+
+#skewness and kurtosis
+print("Skewness: %f" % airbnb_pnw1['price'].skew())
+print("Kurtosis: %f" % airbnb_pnw1['price'].kurt())
+
+
+# In[57]:
+
+
+#Let's check for the distribution of this new price as well.
+sns.distplot(airbnb_pnw1['price'])
+
+
+# In[58]:
+
+
+airbnb_pnw1['neighbourhood_group'].value_counts()
+
+
+# #Now let's understand the distribution of price(without extreme values) along neighbourhood groups
+# Distribution of price across Manhattan,Brooklyn,Queens,Bronx & Staten Island :-
+# 
+# Instead of checking distributions for each categories one by one we can simply do a violin plot for getting the overall statistics for each groups. But we'll get to know the median of price/neighbourhood group.
+# 
+# We can do a seaborn point plot to get the average prices/neighbourhood in NYC!
+
+# In[59]:
+
+
+ax= sns.violinplot(x='neighbourhood_group',y='price',data=airbnb_pnw1)
+
+
+# As usual Manhattan being the most costliest place to live in, have price more than 140 USD followed by Brooklyn with around 80 USD on an average for the listings.
+# 
+# Queens, Staten Island are on the same page with price on listings.
+
+# In[60]:
+
+
+#looking for the average price each neighbourhood groups holds in a seaborn pointplot
+sns.pointplot(x='neighbourhood_group', y='price', data=airbnb_pnw1, estimator=np.mean)
+
+
+# Queens and Staten Island have same average price/day, while Bronx comes out to be the cheapest neighbourhood group in NYC.
+# 
+# Well, let's deep dive into cost of living as it is the most important factor for someone willing to rent/stay using Airbnb.
+# We can see that Manhattan has the highest(the costliest) average of price ranging to ~150dollars/day followed by Brooklyn.
+
+# Now, Let's check the expensive & cheapest listings with respect to prices leading :-
+
+# In[61]:
+
+
+airbnb_pnw.nlargest(5,'price')[['name','neighbourhood_group','neighbourhood','host_name','room_type']]
+
+
+# In[62]:
+
+
+airbnb_pnw.sort_values(by='price',ascending=True)[['name','neighbourhood_group','neighbourhood','host_name','room_type']][:5]
+
+
+#  The cheapest listings mostly comes from Brooklyn, Queens and all are private rooms which makes sense.
+
+# let's check for the neighbourhoods with listings having highest average price/day in each neighbourhood groups of NYC
+
+# In[63]:
+
+
+df_ngrp= airbnb_pnw.groupby(['neighbourhood_group','neighbourhood'])['price'].mean().reset_index()
+
+
+# In[64]:
+
+
+top_neigh_each= df_ngrp.loc[df_ngrp.groupby('neighbourhood_group')['price'].idxmax()].sort_values(by='price',ascending=False)
+top_neigh_each
+
+
+# Among the top neighbourhoods in each neighbourhood groups, top 2 of them namely: Fort Wadsworth & Sea Gate, origins from Staten Island & Brooklyn.
+# 
+# Riverdale from Bronx and Tribeca from Manhattan. Neponsit from Queens.
+
+# In[65]:
+
+
+top_neigh_each.plot.bar(x='neighbourhood', rot=90, title='Top Neighbourhoods in each neighbourhood groups in NYC')
+plt.xlabel('neighbourhoods')
+plt.ylabel('price')
+
+
+# In[66]:
+
+
+#Let's checkout the costliest listings in each neighbourhood groups & their respective hosts
+#costliest listings in each neighbourhood groups
+costliest_df= airbnb_pnw.loc[airbnb_pnw.groupby(['neighbourhood_group'])['price'].idxmax()][['name','neighbourhood_group','host_name','price']]
+
+
+# In[67]:
+
+
+costliest_df.sort_values(by='price',ascending=False)
+
+
+#  LUXURIOUS 5 bedroom, 4.5 bath home & Park Place Townhouse were from Manhattan and Brooklyn, hosted by Lisa and Sally respectively.
+
+# In[68]:
+
+
+#cheapest listings in each neighbourhood groups
+cheapest_df= airbnb_pnw.loc[airbnb_pnw.groupby('neighbourhood_group')['price'].idxmin()][['neighbourhood_group','name','host_name','price']]
+
+
+# In[69]:
+
+
+cheapest_df.sort_values(by='price',ascending=True)
+
+
+# almost all the neighbourhood groups with the lowest price falls in the same price range for the cheapest listings.
+# 
+# Room_types vs price on different neighbourhood groups
+
+# In[70]:
+
+
+#unique rooms available throughout 
+airbnb_pnw['room_type'].unique() 
+
+
+# In[71]:
+
+
+#room_type vs price
+g = sns.catplot(x="room_type", y="price", col="neighbourhood_group",
+                data=airbnb_pnw, saturation=.8,
+                kind="bar",ci=None,  aspect=.9)
+(g.set_axis_labels("", "Price ranges on room_types")
+  .set_xticklabels(["Private room", "Entire home/apt", "Shared room"],rotation=90)
+  .set(ylim=(0, 400))
+  .despine(left=True)) 
+
+
+# A property/listing with Entire home/apt as room_type wins the show at NYC followed by private rooms.Manhattan has the highest price for room types with Entire home/apt ranging to nearly 240 USD/night, followed by Private room with 110 USD/night. And it's obvious being the most expensive place to live in.
+
+# In[72]:
+
+
+# min_night= df_air_pnw['room_type']
+airbnb_pnw.groupby('room_type')['minimum_nights'].mean().plot(kind='barh',color='g')
+plt.title('Min Stays in different room types listed on Airbnb ')
+plt.xlabel('Room types')
+plt.ylabel('Min Stays')
+# ax = sns.swarmplot(x="room_type", y="minimum_nights", data=df_air)
+
+
+# At these it clearly indicates that people mostly prefer living in an entire home/apt on an average of more than 8 nights followed by guests who stayed in shared room where average stay is 6-7 nights.
+
+# Let's play around with the reviews on listings in NYC
+
+# In[73]:
+
+
+#top 10 most reviewed listings in NYC!
+top10_reviewed_listings= airbnb.nlargest(10,'reviews_per_month')
+top10_reviewed_listings[['name','reviews_per_month','neighbourhood_group']]
+
+
+# These are the listings with highest number of reviews, the highest being: Enjoy great views of the City in our Deluxe Room! with 58 reviews/month followed by Great Room in the heart of Times Square! with a total of 27 reviews/month. Top 2 are from Manhattan so we can decide the best suited place for a comfortable stay but the prices are high to afford.
+# 
+# Also, Lets look how monthly reviews varies with room types in each neighbourhood groups!
+
+# In[74]:
+
+
+f,ax = plt.subplots(figsize=(10,8))
+ax= sns.stripplot(x='room_type',y='reviews_per_month',hue='neighbourhood_group',dodge=True,data=airbnb,palette='Set2')
+ax.set_title('Most Reviewed room_types in each Neighbourhood Groups')
+
+
+# Private room recieved the most no of reviews/month where Manhattan had the highest reviews received for Private rooms with more than 50 reviews/month, followed by Manhattan in the chase.Manhattan & Queens got the most no of reviews for Entire home/apt room type.There were less reviews recieved from shared rooms as compared to other room types and it was from Staten Island followed by Bronx.
+
+# In[75]:
+
+
+#Let's find the top 10 reviewed hosts on the basis of reviews/month.
+reviews_df=top10_reviewed_listings.groupby('host_name')['reviews_per_month'].mean() 
+reviews_df=reviews_df.reset_index().sort_values(by='reviews_per_month',ascending=False)
+reviews_df.plot(x='host_name',y='reviews_per_month',kind='bar',color='g')
+plt.ylabel('Reviews counts')
+plt.xlabel('Host names')
+plt.title('Top 10 Reviews/month received by hosts')
+
+
+# In[76]:
+
+
+host_with_most_listings= airbnb.groupby(['host_name','neighbourhood_group'])['calculated_host_listings_count'].sum().reset_index()
+largest_listings_df= host_with_most_listings.nlargest(10,'calculated_host_listings_count')
+largest_listings_df
+
+
+# Sonder(NYC) leads the most expensive neighbourhood group in NYC with around 106929 properties listed followed by Blueground and Kara.Also, all 3 of them has their listings on Manhattan.We can also check for hosts with most listings in each neighbourhood group.The hosts leading each neighbourhood group with most no of Airbnb listings in entire NYC.
+
+# In[77]:
+
+
+hosts_df=host_with_most_listings.groupby(['neighbourhood_group'])['calculated_host_listings_count'].transform(max) == host_with_most_listings['calculated_host_listings_count']
+host_with_most_listings[hosts_df].sort_values(by='calculated_host_listings_count',ascending=False)
+
+
+# Sonder (NYC), Kazuya, Vida, Vie and Amarjit are the hosts with most no of listings in each neighbourhood groups in entire NYC
+
+# In[78]:
+
+
+#Room_types and their relation with availability in different neighbourhood groups
+f,ax = plt.subplots(figsize=(13,8))
+ax=sns.boxplot(x='neighbourhood_group',y='availability_365',data=airbnb,palette="bright")
+plt.title("Neighbourhood Group vs. Room Availabilty")
+plt.xlabel('Neighbourhood groups')
+plt.ylabel('Availability(365)')
+plt.show()
+
+
+# From the above categorical box plot we can infer that the listings in Staten Island seems to be more available throughout the year to more than 300 days. On an average, these listings are available to around 210 days every year followed by Bronx where every listings are available for 150 on an average every year.
+
+# In[79]:
+
+
+#trying to find where the coordinates belong from the latitude and longitude
+sns.set(rc={"figure.figsize": (12, 8)})
+ax= sns.scatterplot(data=air_pnw, x="longitude", y="latitude",hue='neighbourhood_group',palette='bright')
+ax.set_title('Location Co-ordinates')
+
+
+# 95% of the listings on Airbnb are either Private room or Entire/home apt. Very few guests had opted for shared rooms on Airbnb.
+# Also, guests mostly prefer this room types when they are looking for a rent on Airbnb as we found out previously in our analysis.We can infer that there are high range of prices across Manhattan being the most costliest place to stay in NYC
+# 
+# Let's look at the listings availability in a year throughout NYC
+
+# Important Findings:
+# 
+# 1. There seems to be no positive or any type of correlation between the numerical variables.
+# 
+# 2. Manhattan is the only Neighborhood in the Borough that lies in offering the Highest Price range properties on the platform followed by others with a Medium Price range on average. Prices offered above 120$ on average are a High Price, between 80$ to 120$, the Medium Price range, and less than 80$ to be considered Low Price range property.
+# 
+# 3. Having a high price range, Entire home/apt types of rooms are available for less than 100 days on average followed by Private rooms on an average of 105 days and Shared rooms around 155 days on average being the lowest in price.
+# 
+# 4. Manhattan has the highest number of places listed around more than 10 by a single host with an average price of 230 $ followed by Brooklyn with an average price of 108$. On the other hand, all the hosts have less than 2 properties listed in either of the Borough on an average price range between 80 $ to 170 $.
+# 
+# 5. Brooklyn has received the highest number of reviews based on the availability to stay open for more than 200 days in a year. This is followed by Staten Island and then the Bronx. On the other hand, there are some sites in Staten Island which are not open for a single day at all and hence could be the reason they have received very low reviews from the end consumer. We need to check which are these places and what issues are they facing?
+# 
+# 6. Majority of the customers prefer a price range of 120$ to 130$ on average for a stay. As most of them have provided a good number of reviews between this price range.
+# 
+# 7. Michael, David, Alex, John, and Daniel are the Top 5 hosts that seem to have received the highest number of reviews for their listed sites and have also sites listed with a High price range.
+# 
+# 8. Staten Island — Silver Lake, Staten Island — Richmondtown, Staten Island — Eltingville, Staten Island — Huguenot, and Brooklyn — Manhattan Beach are the Top 5 locations with Low Price ranges that have received the highest number of reviews on average being the lowest in the Price range. On the contrary, Queens — Neposit, Manhattan — NoHo, Manhattan — Tribeca, Staten Island — Willowbrook, and Manhattan — Flatiron District is the highest in the Price range and have received a low number of reviews.
+# 
+# 9. ““WELCOME TO BROOKLYN”” PARK SIDE VIEW STUDIO APT”” , ““Oasis on the Park””, ““HELLO BROOKLYN”” PARK SIDE VIEW NEWLY RENO APT””, ““Comfy Home Away From Home/Multiple rooms”, “”LOVE BROOKLYN”” Newly Renovated Studio APT”” and ““Cozy Retreat”” in North Crown Heights”” are the Top 6 listed places that have received the highest number of reviews.
+# 
+# 10. On average Entire home/apt types are preferred more by the customers followed by Private rooms and then Shared Rooms. Mostly because they are also available for a higher number of minimum night’s stay window booking as compared to Private and Shared rooms.
+# 
+# 11. “Modern Duplex — Central Chelsea!!!” in Manhattan-Chelsea, “Spacious & Bright 3BRs Near Subways, Parks, Shops” in Brooklyn-Cobble Hill, “NYC LUXURY3 BEDROOMS IN MIDTOWN EAST & GYM& BALCONY” in Manhattan-Murray Hill, “An Artist’s Inspiration: Sun-Soaked Chelsea Loft” in Manhattan-Chelsea and “Upper West Side elegance. Riverside” in Manhattan-Upper West Side are the Top 5 hosted places with highest price offerings.
+# 
+# 12. “Brooklyn-Williamsburg”, “Brooklyn-Bedford-Stuyvesant”, “Manhattan-Harlem”, “Brooklyn-Bushwick” and “Manhattan-Upper West Side” are some places providing the highest number of minimum nights window for bookmaking Manhattan and Brooklyn are the top neighborhoods in offering maximum-minimum nights stay.
+# 
+# 13. The average number of reviews started increasing exponentially after 2015–2016. And the majority of the customers provide a higher number of reviews either between the months of May till July or at the starting of the year which shows the higher booking window in a year.
+# 
+# 14. There are 5766 properties that are open for more than 300 days a year. Around 2286 of them are from Brooklyn followed by Manhattan of around 1947 properties. And on the other hand, the properties that stay open for less than 50 days a year belong to Queens or Staten Island.
+# 
+# 15. We can confirm that the greatest parameter for any customer to prefer a property and provide a review is having a maximum or minimum night stay window booking and their probability of being open for more days in a year to some extent.
